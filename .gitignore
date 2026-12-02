@@ -1,0 +1,5 @@
+node_modules/
+*.log
+
+# Real harness / customer data: keep local only
+docs/fixtures/

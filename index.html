@@ -1,565 +1,62 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DSI Analyzer — Connector &amp; CDC Preparation System</title>
-  <link rel="stylesheet" href="style.css" />
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DSI Analyzer — CDC &amp; Sample BOM</title>
+  <link rel="stylesheet" href="src/styles/theme.css" />
 </head>
 <body>
-  <div class="app-shell">
-    <aside class="sidebar">
-      <div class="brand">
-        <div class="brand-badge">ENG</div>
-        <div>
-          <h1>DSI ANALYZER</h1>
-          <p>CDC Preparation System</p>
-        </div>
-      </div>
+  <header class="appbar">
+    <div class="brand"><span class="logo">TM</span> DSI Analyzer <span class="version" id="app-version"></span></div>
+    <span class="chip" id="harness-chip" hidden></span>
+    <span class="spacer"></span>
+    <span class="chip" id="storage-chip">Local storage</span>
+  </header>
 
-      <nav class="nav-menu">
-        <button class="nav-btn active" data-page="dashboard">Dashboard</button>
-        <button class="nav-btn" data-page="import">DSI Import</button>
-        <button class="nav-btn" data-page="database">Connector Database</button>
-        <button class="nav-btn" data-page="details">Connector Details</button>
-        <button class="nav-btn" data-page="cdc">CDC Generator</button>
-        <button class="nav-btn" data-page="search-edit">Component Search &amp; Edit</button>
-        <button class="nav-btn" data-page="master">Verified Component DB</button>
-        <button class="nav-btn" data-page="history">Import History</button>
-      </nav>
+  <nav class="stepper" id="stepper">
+    <button class="step" data-view="import"><span class="n">1</span>Import DSI + CompBOM</button><span class="step-sep"></span>
+    <button class="step" data-view="validate"><span class="n">2</span>Select &amp; Validate</button><span class="step-sep"></span>
+    <button class="step" data-view="cdc"><span class="n">3</span>Part A · CDC</button><span class="step-sep"></span>
+    <button class="step" data-view="samples"><span class="n">4</span>Part B · Samples</button>
+    <div class="nav-aux">
+      <button class="step" data-view="master"><span class="n">DB</span>Master DB</button>
+      <button class="step" data-view="history"><span class="n">H</span>History</button>
+    </div>
+  </nav>
 
-      <div class="sidebar-footer">
-        <div class="future-tag">Stage 1 &amp; 2: DSI + CDC Excel</div>
-        <small>Engineering Department Tool</small>
-      </div>
-    </aside>
+  <main>
+    <section class="view" id="view-import"></section>
+    <section class="view" id="view-validate"></section>
+    <section class="view" id="view-cdc"></section>
+    <section class="view" id="view-samples"></section>
+    <section class="view" id="view-master"></section>
+    <section class="view" id="view-history"></section>
+  </main>
+  <div id="toast"></div>
 
-    <main class="main-content">
-      <!-- PAGE 1: DASHBOARD -->
-      <section id="page-dashboard" class="page active">
-        <header class="page-header">
-          <div>
-            <h2>Engineering Dashboard</h2>
-            <p>Centralized DSI extraction, sample photo library, and CDC readiness overview.</p>
-          </div>
-          <button class="btn btn-primary" onclick="navigateTo('import')">+ Import New DSI</button>
-        </header>
-
-        <div class="kpi-grid">
-          <div class="kpi-card">
-            <span class="kpi-label">Unique Connectors</span>
-            <strong id="kpi-connectors" class="kpi-value">0</strong>
-          </div>
-          <div class="kpi-card">
-            <span class="kpi-label">Sample Photos Saved</span>
-            <strong id="kpi-photos" class="kpi-value">0</strong>
-          </div>
-          <div class="kpi-card">
-            <span class="kpi-label">Verified Connectors</span>
-            <strong id="kpi-verified" class="kpi-value" style="color:var(--success);">0</strong>
-          </div>
-          <div class="kpi-card kpi-warn">
-            <span class="kpi-label">Verification Needed</span>
-            <strong id="kpi-warnings" class="kpi-value">0</strong>
-          </div>
-        </div>
-
-        <div class="card">
-          <h3>Quick Connector Search</h3>
-          <div class="search-row">
-            <input type="text" id="dash-quick-search" placeholder="Enter full or partial Part Number (e.g. P00010133, 420004316, -C090A)..." />
-            <button id="btn-dash-search" class="btn btn-primary">Search</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-head"><h3>Recently Imported DSI Files</h3></div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr><th>DSI File Name</th><th>Version / Label</th><th>Format</th><th>Import Date</th><th>Connectors</th><th>Accessories</th><th>Need Verification</th><th>Status</th></tr>
-              </thead>
-              <tbody id="dash-recent-tbody">
-                <tr><td colspan="8" class="muted center">No DSI files imported yet. Click "+ Import New DSI" to begin.</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-head"><h3>Full Database Backup &amp; Team Sharing (Includes Photos!)</h3></div>
-          <p class="muted">Export all connectors, Verified Component DB, rules, and Sample Photos into one <code>.json</code> file to share with the team.</p>
-          <div class="btn-group">
-            <button id="btn-export-backup" class="btn btn-secondary">Export Full Backup (.json)</button>
-            <label class="btn btn-secondary file-label">
-              Restore Backup (.json)
-              <input type="file" id="input-import-backup" accept=".json" hidden />
-            </label>
-            <button id="btn-clear-db" class="btn btn-danger">Clear Imported DSIs (Keep Verified DB &amp; Photos)</button>
-          </div>
-        </div>
-      </section>
-
-      <!-- PAGE 2: DSI IMPORT -->
-      <section id="page-import" class="page">
-        <header class="page-header">
-          <div>
-            <h2>DSI File Import &amp; Structure Analysis</h2>
-            <p>Supports Capital Harness <code>.dsi</code>, <code>.csv</code>, <code>.html</code>, and <code>.xlsx/.xls</code>. Existing Sample Photos &amp; Verified DB match automatically.</p>
-          </div>
-        </header>
-
-        <div class="card">
-          <div id="drop-zone" class="drop-zone">
-            <p><strong>Select or Drop a DSI File</strong></p>
-            <p class="muted">Supported: <code>.dsi</code>, <code>.csv</code>, <code>.html</code>, <code>.xlsx</code>, <code>.xls</code></p>
-            <input type="file" id="dsi-file-input" accept=".dsi,.csv,.html,.htm,.xlsx,.xls,.pdf" />
-          </div>
-
-          <div id="import-file-meta" class="meta-bar hidden">
-            <div><span>File Name:</span> <strong id="meta-filename">-</strong></div>
-            <div><span>Upload Date:</span> <strong id="meta-date">-</strong></div>
-            <div><span>Detected Format:</span> <strong id="meta-format">-</strong></div>
-            <div><span>File Size:</span> <strong id="meta-size">-</strong></div>
-          </div>
-
-          <div id="import-version-wrap" class="form-row hidden">
-            <label for="import-version-label">Version / Harness Label:</label>
-            <input type="text" id="import-version-label" placeholder="e.g. 320/E9988 Rev 02" />
-          </div>
-
-          <div id="import-error-box" class="alert alert-error hidden"></div>
-        </div>
-
-        <div id="analysis-panel" class="card hidden">
-          <div class="card-head">
-            <h3>Detected File Structure &amp; Preview</h3>
-            <button id="btn-run-extraction" class="btn btn-success">Extract &amp; Save to Database</button>
-          </div>
-          <p class="muted">Verify the detected structure before extracting. Previously verified components, Leoni P/4 numbers, and Sample Photos match automatically.</p>
-          <div id="analysis-sheets-container"></div>
-        </div>
-
-        <div id="import-progress-wrap" class="card hidden">
-          <h3>Extraction Progress</h3>
-          <div class="progress-track"><div id="import-progress-bar" class="progress-fill" style="width:0%"></div></div>
-          <p id="import-progress-text" class="muted">Initializing...</p>
-        </div>
-
-        <div id="extraction-summary-panel" class="card hidden">
-          <div class="card-head">
-            <h3>Extraction Summary</h3>
-            <button id="btn-goto-db" class="btn btn-primary">Open Connector Database</button>
-          </div>
-          <div id="summary-stats" class="kpi-grid"></div>
-          <h4>Items Needing Verification</h4>
-          <div id="summary-warnings-list"></div>
-        </div>
-      </section>
-
-      <!-- PAGE 3: CONNECTOR DATABASE -->
-      <section id="page-database" class="page">
-        <header class="page-header">
-          <div>
-            <h2>Connector Database (CDC Readiness)</h2>
-            <p>Shows consolidated Connectors with Qty, Sample Photo status, and exact verification actions needed.</p>
-          </div>
-          <span id="db-results-count" class="badge badge-info">0 connectors</span>
-        </header>
-
-        <div class="card">
-          <div class="filter-grid">
-            <input type="text" id="filter-pn" placeholder="Search Part Number / Node (partial OK)..." />
-            <input type="text" id="filter-desc" placeholder="Search Description..." />
-            <select id="filter-mfg"><option value="">All Manufacturers</option></select>
-            <select id="filter-import"><option value="">All DSI Imports</option></select>
-            <select id="filter-status">
-              <option value="">All Statuses</option>
-              <option value="Verified">Verified</option>
-              <option value="Verification Needed">Verification Needed</option>
-              <option value="Dummy Node">Dummy Node</option>
-            </select>
-            <label class="chk-inline"><input type="checkbox" id="filter-hide-dummy" checked /> Hide Dummy Nodes</label>
-            <button id="btn-reset-filters" class="btn btn-secondary">Reset</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Part Number</th><th>Qty</th><th>Sample Photo</th><th>Harness Nodes</th><th>Description</th>
-                  <th>Pins</th><th>Accessories</th><th>Source DSI</th><th>Status &amp; Action Needed</th><th>Action</th>
-                </tr>
-              </thead>
-              <tbody id="db-connectors-tbody">
-                <tr><td colspan="10" class="muted center">No connectors in database yet.</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- PAGE 4: CONNECTOR DETAILS -->
-      <section id="page-details" class="page">
-        <div id="details-empty-state" class="card center">
-          <h3>No Connector Selected</h3>
-          <p class="muted">Select any connector from Connector Database to view its CDC Preparation Sheet &amp; Sample Photo.</p>
-          <button class="btn btn-primary" onclick="navigateTo('database')">Go to Connector Database</button>
-        </div>
-
-        <div id="details-content" class="hidden">
-          <header class="page-header">
-            <div>
-              <button id="btn-back-db" class="btn btn-secondary btn-sm">◄ Back to Database</button>
-              <h2 id="det-title-pn" style="margin-top:8px;">-</h2>
-              <span id="det-status-badge" class="badge">-</span>
-            </div>
-            <div class="btn-group">
-              <button id="btn-export-csv" class="btn btn-primary">Export CDC Prep Sheet (.csv)</button>
-              <button id="btn-print-sheet" class="btn btn-secondary">Print Sheet</button>
-            </div>
-          </header>
-
-          <div class="card" style="border-top: 4px solid var(--navy);">
-            <div class="card-head">
-              <h3>Sample Picture (Connector + Associated Accessories)</h3>
-              <span id="det-photo-badge" class="badge badge-warn">No Photo Saved</span>
-            </div>
-            <div style="display:grid;grid-template-columns:280px 1fr;gap:18px;align-items:center;">
-              <div id="det-photo-preview-box" style="border:2px dashed var(--border);border-radius:8px;min-height:170px;display:flex;align-items:center;justify-content:center;background:#f8fafc;padding:8px;text-align:center;">
-                <span class="muted">No sample photo uploaded yet for this connector.</span>
-              </div>
-              <div>
-                <p id="det-photo-info" class="muted" style="margin-bottom:10px;">Upload a photo once — it will be saved permanently in the Database and automatically matched whenever this connector appears on any future harness!</p>
-                <div class="btn-group">
-                  <label class="btn btn-primary file-label">
-                    Upload Sample Photo (.jpg / .png)
-                    <input type="file" id="det-photo-input" accept="image/*" hidden />
-                  </label>
-                  <button id="btn-reuse-photo" class="btn btn-success hidden">Confirm &amp; Link Photo to This Accessory Config</button>
-                  <button id="btn-delete-photo" class="btn btn-danger hidden">Remove Photo</button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="card">
-            <h3>A. General Connector Information</h3>
-            <div id="det-sec-general" class="kv-grid"></div>
-          </div>
-
-          <div class="card">
-            <h3>B. Technical Specifications</h3>
-            <div id="det-sec-tech" class="kv-grid"></div>
-            <h4 style="margin-top:16px;">Additional DSI Attributes</h4>
-            <div id="det-sec-extra" class="kv-grid"></div>
-          </div>
-
-          <div class="card">
-            <div class="card-head">
-              <h3>C. CDC Package: Accessories, Terminals, Seals &amp; Cavity Plugs</h3>
-              <small class="muted">Choose "+ Add Custom Type..." in any dropdown to enter a new accessory name</small>
-            </div>
-            <div id="det-cdc-parts-summary" class="kv-grid" style="margin-bottom:16px;"></div>
-            <h4 style="margin-bottom:8px;">Associated Accessories (Per Connector)</h4>
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr><th>Accessory Type</th><th>Accessory Part Number</th><th>Description / DSI Details</th><th>Qty / Length</th><th>Technical Reference</th><th>Relationship</th><th>Verification Reason</th><th>Source</th></tr>
-                </thead>
-                <tbody id="det-acc-tbody"></tbody>
-              </table>
-            </div>
-            <div id="det-pin-table-wrap" style="margin-top:18px;"></div>
-          </div>
-
-          <div class="card">
-            <h3>D. Source Information (Traceability)</h3>
-            <div id="det-sec-source" class="kv-grid"></div>
-          </div>
-
-          <div class="card">
-            <h3>E. Data Validation &amp; Verified Component Database</h3>
-            <div id="det-val-list" class="issues-box"></div>
-            <div class="verify-box">
-              <h4>Save / Update Verified Component Details (Applied Automatically to All Data &amp; Future DSIs)</h4>
-              <div class="verify-grid">
-                <div><label>Leoni Part Number (P / 4)</label><input type="text" id="ver-leoni-pn" placeholder="e.g. P00010133 or 420004316" /></div>
-                <div><label>Supplier Part Number</label><input type="text" id="ver-supp-pn" placeholder="e.g. 1-1419168-1" /></div>
-                <div><label>Manufacturer (Optional)</label><input type="text" id="ver-mfg" placeholder="e.g. TE Connectivity" /></div>
-                <div><label>Component Technical Description</label><input type="text" id="ver-desc" placeholder="e.g. 6-Way Sealed Female Housing" /></div>
-                <div><label>Connector / Test Module Type</label><input type="text" id="ver-type" placeholder="e.g. Fixed Block" /></div>
-                <div><label>Number of Pins / Ways</label><input type="text" id="ver-pins" placeholder="e.g. 6" /></div>
-                <div><label>Verified By</label><input type="text" id="ver-by" placeholder="Engineer Name" /></div>
-                <div><label>Notes / IDA Reference</label><input type="text" id="ver-notes" placeholder="Optional notes" /></div>
-              </div>
-              <div class="btn-group"><button id="btn-save-master" class="btn btn-success">Save to Verified Component DB</button></div>
-            </div>
-            <h4 style="margin-top:16px;">Verification Audit Log for This Connector</h4>
-            <div class="table-wrap" style="margin-top:8px;">
-              <table>
-                <thead><tr><th>Field</th><th>Verified Value</th><th>Verified By</th><th>Date</th><th>Comment</th></tr></thead>
-                <tbody id="det-manual-tbody"></tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- PAGE 5: CDC GENERATOR -->
-      <section id="page-cdc" class="page">
-        <header class="page-header">
-          <div>
-            <h2>CDC Generator &amp; Excel Order Export</h2>
-            <p>Select DSI connectors to auto-fill Ways, Leoni/Supplier P/Ns, Accessories, Terminals/Seals, and Real Sample Photos into a clean Excel (.xlsx) CDC.</p>
-          </div>
-        </header>
-
-        <div class="card">
-          <h3>1. CDC Order Header Information</h3>
-          <div class="verify-grid">
-            <div><label>PLANT *</label><input type="text" id="cdc-plant" value="Leoni Agadir" /></div>
-            <div><label>PROJECT *</label><input type="text" id="cdc-project" list="cdc-project-list" placeholder="Choose or type project..." /><datalist id="cdc-project-list"></datalist></div>
-            <div><label>HARNESS REF. *</label><input type="text" id="cdc-harness" placeholder="e.g. 320/E9988" /></div>
-            <div><label>ISSUED BY *</label><input type="text" id="cdc-issued-by" placeholder="e.g. Jamal" /></div>
-            <div><label>E-MAIL ADDRESS</label><input type="text" id="cdc-email" placeholder="name@leoni.com" /></div>
-            <div><label>PHONE NUMBER</label><input type="text" id="cdc-phone" /></div>
-            <div><label>ORDER NR.</label><input type="text" id="cdc-order-nr" /></div>
-            <div><label>COST CENTER NUMBER</label><input type="text" id="cdc-cost-center" /></div>
-            <div><label>DATE *</label><input type="date" id="cdc-date" /></div>
-            <div><label>PREFERRED DELIVERY DATE</label><input type="date" id="cdc-pref-date" /></div>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-head">
-            <h3>2. Select Connectors from DSI Database</h3>
-            <button id="btn-cdc-add-selected" class="btn btn-primary">+ Add Checked Connectors to CDC</button>
-          </div>
-          <div class="filter-grid" style="margin-bottom:12px;">
-            <select id="cdc-dsi-filter"><option value="">All Imported DSIs</option></select>
-            <input type="text" id="cdc-conn-search" placeholder="Search P/N, Node, Description..." />
-          </div>
-          <div class="table-wrap" style="max-height:260px;overflow-y:auto;">
-            <table>
-              <thead>
-                <tr><th>Pick</th><th>Part Number</th><th>Nodes</th><th>Description</th><th>Pins</th><th>Acc.</th><th>Sample Photo</th><th>Status</th><th>Action</th></tr>
-              </thead>
-              <tbody id="cdc-picker-tbody"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="card" style="border-top: 4px solid var(--success);">
-          <div class="card-head">
-            <div><h3>3. CDC Items &amp; Preview (<span id="cdc-items-count">0 item(s)</span>)</h3></div>
-            <div class="btn-group" style="margin-top:0;">
-              <button id="btn-cdc-clear-draft" class="btn btn-secondary">Clear List</button>
-              <button id="btn-cdc-save-export" class="btn btn-success">Save CDC &amp; Export Excel (.xlsx)</button>
-            </div>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>#</th><th>Samples / IDA</th><th>Ways &amp; Colour</th><th>Leoni Ref</th>
-                  <th>Supplier Ref</th><th>Accessories (Type &amp; P/N)</th><th>Terminals / Seals / Plugs</th>
-                  <th>Real Picture</th><th>Comment</th><th>Mod. Qty</th><th>Module &amp; Test System</th><th>Del</th>
-                </tr>
-              </thead>
-              <tbody id="cdc-items-tbody"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="card">
-          <h3>4. Generated CDC History</h3>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr><th>CDC ID</th><th>Project</th><th>Harness Ref</th><th>Issued By</th><th>Date</th><th>Pref. Delivery</th><th>Items</th><th>Actions</th></tr>
-              </thead>
-              <tbody id="cdc-history-tbody"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- PAGE 6: GLOBAL COMPONENT SEARCH & EDIT -->
-      <section id="page-search-edit" class="page">
-        <header class="page-header">
-          <div>
-            <h2>Component Search &amp; Global Correction</h2>
-            <p>Search any Connector, Accessory, Terminal, Seal, or Cavity Plug. Corrections apply across ALL imported DSIs and save permanently.</p>
-          </div>
-          <span id="comp-search-count" class="badge badge-info">0 components</span>
-        </header>
-
-        <div class="card">
-          <div class="filter-grid">
-            <input type="text" id="comp-search-q" placeholder="Search any Part Number, Description, Type, or Node..." />
-            <select id="comp-search-cat">
-              <option value="">All Categories</option>
-              <option value="Connector">Connectors</option>
-              <option value="Accessory">Accessories (HSS, CDT, Adaptor, TPA...)</option>
-              <option value="Terminal">Terminals</option>
-              <option value="Seal">Seals</option>
-              <option value="Cavity Plug">Cavity Plugs</option>
-            </select>
-            <button id="btn-comp-search" class="btn btn-primary">Search Components</button>
-          </div>
-        </div>
-
-        <div id="comp-editor-card" class="card hidden" style="border-top: 4px solid var(--success);">
-          <div class="card-head">
-            <h3 id="ed-comp-title">Edit Component</h3>
-            <button id="btn-cancel-global-edit" class="btn btn-secondary btn-sm">Close Editor</button>
-          </div>
-          <p id="ed-comp-usage" class="muted" style="margin-bottom:12px;"></p>
-          <div id="ed-fields-grid" class="verify-grid"></div>
-          <div class="verify-grid" style="margin-top:10px;">
-            <div><label>Corrected / Verified By</label><input type="text" id="ed-by" placeholder="Engineer Name" /></div>
-            <div><label>Reason for Correction *</label><input type="text" id="ed-reason" placeholder="e.g. Added Leoni P/N P00050288, corrected type..." /></div>
-          </div>
-          <div class="btn-group">
-            <button id="btn-apply-global-edit" class="btn btn-success">Apply to All Data &amp; Save to Database</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <h3>Matching Components Across All DSI Files</h3>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr><th>Category</th><th>Part Number</th><th>Type / Subtype</th><th>Description / Details</th><th>Manufacturer</th><th>Occurrences</th><th>Used In (Files / Nodes)</th><th>Action</th></tr>
-              </thead>
-              <tbody id="comp-search-tbody">
-                <tr><td colspan="8" class="muted center">Enter a Part Number or choose a category above to search all components.</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="card">
-          <h3>Global Corrections History (Audit Trail)</h3>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Date</th><th>Category</th><th>Target Component</th><th>Changes Applied</th><th>Records Updated</th><th>By</th><th>Reason</th></tr></thead>
-              <tbody id="global-edits-tbody">
-                <tr><td colspan="7" class="muted center">No global corrections recorded yet.</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- PAGE 7: VERIFIED COMPONENT DB -->
-      <section id="page-master" class="page">
-        <header class="page-header">
-          <div>
-            <h2>Verified Component Database &amp; Photo Library</h2>
-            <p>Manage verified connectors, saved sample photos, accessory rules, and custom accessory types.</p>
-          </div>
-          <span id="master-count-badge" class="badge badge-valid">0 verified connectors</span>
-        </header>
-
-        <div class="card">
-          <h3>Saved Connector Sample Photos (<span id="master-photos-count">0</span>)</h3>
-          <div id="master-photos-grid" class="kv-grid"></div>
-        </div>
-
-        <div class="card">
-          <h3>Add New Verified Connector Manually</h3>
-          <div class="verify-grid">
-            <div><label>Leoni P/N (P/4) *</label><input type="text" id="m-leoni-pn" placeholder="e.g. P00010133" /></div>
-            <div><label>Supplier P/N</label><input type="text" id="m-supp-pn" placeholder="e.g. 1-1419168-1" /></div>
-            <div><label>Manufacturer (Optional)</label><input type="text" id="m-mfg" placeholder="e.g. TE Connectivity" /></div>
-            <div><label>Component Description</label><input type="text" id="m-desc" placeholder="e.g. 6-Way Sealed Female" /></div>
-            <div><label>Connector / Module Type</label><input type="text" id="m-type" placeholder="e.g. Fixed Block" /></div>
-            <div><label>Pins / Ways</label><input type="text" id="m-pins" placeholder="e.g. 6" /></div>
-          </div>
-          <div class="btn-group"><button id="btn-add-master-conn" class="btn btn-success">+ Add / Update Connector in Master DB</button></div>
-        </div>
-
-        <div class="card">
-          <div class="card-head">
-            <h3>Verified Connectors Library</h3>
-            <input type="text" id="master-search" placeholder="Search Verified DB..." style="max-width:280px;" />
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Leoni P/N</th><th>Supplier P/N</th><th>Manufacturer</th><th>Description</th><th>Type</th><th>Pins</th><th>Verified By / Date</th><th>Action</th></tr></thead>
-              <tbody id="master-conn-tbody"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-head"><h3>Custom Accessory Types List</h3></div>
-          <div class="manual-form" style="margin-bottom:12px;">
-            <input type="text" id="new-acc-type-name" placeholder="Enter new Accessory Name (e.g. Conduit Reducer, Braid, Relay...)" />
-            <button id="btn-add-custom-type" class="btn btn-success">+ Add Accessory Type</button>
-          </div>
-          <div id="master-types-badges" class="btn-group"></div>
-        </div>
-
-        <div class="card">
-          <div class="card-head"><h3>Verified Accessory Part Number Rules</h3></div>
-          <div class="manual-form" style="margin-bottom:12px;">
-            <input type="text" id="cat-pn" placeholder="Accessory P/N (e.g. 7243/0282)" />
-            <select id="cat-type"></select>
-            <button id="btn-add-catalog" class="btn btn-primary">+ Save Accessory Rule</button>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Accessory Part Number</th><th>Verified Type</th><th>Action</th></tr></thead>
-              <tbody id="master-cat-tbody"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- PAGE 8: IMPORT HISTORY & VERSION COMPARE -->
-      <section id="page-history" class="page">
-        <header class="page-header">
-          <div>
-            <h2>Import History &amp; Version Comparison</h2>
-            <p>Full audit trail of imported DSI files. Compare two DSI versions without overwriting historical records.</p>
-          </div>
-        </header>
-
-        <div class="card">
-          <h3>Compare Two DSI Versions</h3>
-          <div class="compare-bar">
-            <div><label>Older DSI Version:</label><select id="cmp-old-select"></select></div>
-            <div><label>Newer DSI Version:</label><select id="cmp-new-select"></select></div>
-            <button id="btn-run-compare" class="btn btn-primary">Compare Versions</button>
-          </div>
-          <div id="compare-results" class="hidden" style="margin-top:16px;"></div>
-        </div>
-
-        <div class="card">
-          <h3>Imported DSI Files Log</h3>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>ID</th><th>File Name</th><th>Version Label</th><th>Format</th><th>Import Date</th><th>Connectors</th><th>Accessories</th><th>Need Verification</th><th>Status</th></tr></thead>
-              <tbody id="history-tbody">
-                <tr><td colspan="9" class="muted center">No import history yet.</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-    </main>
-  </div>
-
-  <script src="photo_db.js"></script>
-  <script src="parser.js"></script>
-  <script src="xlsx_export.js"></script>
-  <script src="cdc_generator.js"></script>
-  <script src="app.js"></script>
+  <!-- Classic ordered scripts: works over file:// without a server or bundler. -->
+  <script src="src/config/version.js"></script>
+  <script src="src/config/constants.js"></script>
+  <script src="src/utils/pn.js"></script>
+  <script src="src/core/dsiParser.js"></script>
+  <script src="src/core/bomParser.js"></script>
+  <script src="src/core/reconciler.js"></script>
+  <script src="src/core/cdcMerger.js"></script>
+  <script src="src/core/sampleBomEngine.js"></script>
+  <script src="src/exporters/xlsxWriter.js"></script>
+  <script src="src/exporters/cdcXlsxExporter.js"></script>
+  <script src="src/exporters/pickingListExporter.js"></script>
+  <script src="src/storage/db.js"></script>
+  <script src="src/storage/backupService.js"></script>
+  <script src="src/ui/dom.js"></script>
+  <script src="src/ui/store.js"></script>
+  <script src="src/ui/views/importView.js"></script>
+  <script src="src/ui/views/validationView.js"></script>
+  <script src="src/ui/views/cdcView.js"></script>
+  <script src="src/ui/views/sampleBomView.js"></script>
+  <script src="src/ui/views/masterDbView.js"></script>
+  <script src="src/ui/views/historyView.js"></script>
+  <script src="src/ui/app.js"></script>
 </body>
 </html>
